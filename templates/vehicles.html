@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}My Vehicles | AutoCarePro{% endblock %}
+{% block page_heading %}Vehicle Management{% endblock %}
+
+{% block content %}
+<div class="grid-sidebar-form">
+  <!-- Add Vehicle Form -->
+  <section class="card section-card">
+    <div class="card-header">
+      <h2>Add New Vehicle</h2>
+    </div>
+    <form method="POST" action="{{ url_for('vehicles.add_vehicle') }}" class="validated-form">
+      <div class="form-group">
+        <label for="vehicle_name">Vehicle Name *</label>
+        <input type="text" id="vehicle_name" name="vehicle_name" placeholder="e.g. Daily Commuter" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="brand">Brand *</label>
+          <input type="text" id="brand" name="brand" placeholder="e.g. Honda" required>
+        </div>
+        <div class="form-group">
+          <label for="model">Model *</label>
+          <input type="text" id="model" name="model" placeholder="e.g. City VX" required>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="registration_number">Registration No. *</label>
+          <input type="text" id="registration_number" name="registration_number" placeholder="e.g. MH12AB1234" required>
+        </div>
+        <div class="form-group">
+          <label for="fuel_type">Fuel Type *</label>
+          <select id="fuel_type" name="fuel_type" required>
+            <option value="">Select fuel</option>
+            <option value="Petrol">Petrol</option>
+            <option value="Diesel">Diesel</option>
+            <option value="Electric">Electric</option>
+            <option value="CNG">CNG</option>
+            <option value="Hybrid">Hybrid</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="purchase_date">Purchase Date *</label>
+          <input type="date" id="purchase_date" name="purchase_date" required>
+        </div>
+        <div class="form-group">
+          <label for="current_km">Current Odometer (km)</label>
+          <input type="number" id="current_km" name="current_km" min="0" value="0" placeholder="e.g. 15000">
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">+ Add Vehicle</button>
+    </form>
+  </section>
+
+  <!-- Registered Vehicles List -->
+  <section class="card section-card">
+    <div class="card-header">
+      <h2>Registered Vehicles ({{ vehicles|length }})</h2>
+    </div>
+
+    {% if vehicles %}
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Vehicle</th>
+              <th>Reg. Number</th>
+              <th>Fuel</th>
+              <th>Purchase Date</th>
+              <th>Odometer</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in vehicles %}
+            <tr>
+              <td>
+                <strong>{{ v.vehicle_name }}</strong><br>
+                <small class="muted">{{ v.brand }} {{ v.model }}</small>
+              </td>
+              <td><span class="reg-tag">{{ v.registration_number }}</span></td>
+              <td>{{ v.fuel_type }}</td>
+              <td>{{ v.purchase_date }}</td>
+              <td>{{ "{:,}".format(v.current_km) }} km</td>
+              <td class="action-cell">
+                <button type="button"
+                        class="btn btn-outline btn-sm btn-edit-vehicle"
+                        data-id="{{ v.id }}"
+                        data-name="{{ v.vehicle_name }}"
+                        data-brand="{{ v.brand }}"
+                        data-model="{{ v.model }}"
+                        data-reg="{{ v.registration_number }}"
+                        data-fuel="{{ v.fuel_type }}"
+                        data-date="{{ v.purchase_date }}"
+                        data-km="{{ v.current_km }}">
+                  Edit
+                </button>
+                <form method="POST" action="{{ url_for('vehicles.delete_vehicle', vehicle_id=v.id) }}"
+                      class="inline-form confirm-delete" data-confirm="Delete {{ v.vehicle_name }} and all its service records?">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No vehicles added yet. Use the form to register your first vehicle.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Edit Vehicle Modal -->
+<div class="modal" id="editVehicleModal" aria-hidden="true">
+  <div class="modal-backdrop" onclick="closeEditVehicleModal()"></div>
+  <div class="modal-dialog card">
+    <div class="card-header">
+      <h2>Edit Vehicle Details</h2>
+      <button type="button" class="alert-close" onclick="closeEditVehicleModal()">&times;</button>
+    </div>
+    <form method="POST" id="editVehicleForm" action="">
+      <div class="form-group">
+        <label for="edit_vehicle_name">Vehicle Name *</label>
+        <input type="text" id="edit_vehicle_name" name="vehicle_name" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit_brand">Brand *</label>
+          <input type="text" id="edit_brand" name="brand" required>
+        </div>
+        <div class="form-group">
+          <label for="edit_model">Model *</label>
+          <input type="text" id="edit_model" name="model" required>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit_registration_number">Registration No. *</label>
+          <input type="text" id="edit_registration_number" name="registration_number" required>
+        </div>
+        <div class="form-group">
+          <label for="edit_fuel_type">Fuel Type *</label>
+          <select id="edit_fuel_type" name="fuel_type" required>
+            <option value="Petrol">Petrol</option>
+            <option value="Diesel">Diesel</option>
+            <option value="Electric">Electric</option>
+            <option value="CNG">CNG</option>
+            <option value="Hybrid">Hybrid</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit_purchase_date">Purchase Date *</label>
+          <input type="date" id="edit_purchase_date" name="purchase_date" required>
+        </div>
+        <div class="form-group">
+          <label for="edit_current_km">Current Odometer (km)</label>
+          <input type="number" id="edit_current_km" name="current_km" min="0" required>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeEditVehicleModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update Vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/vehicles.js') }}"></script>
+{% endblock %}

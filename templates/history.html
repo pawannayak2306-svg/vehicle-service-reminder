@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Service History | AutoCarePro{% endblock %}
+{% block page_heading %}Vehicle Service History{% endblock %}
+
+{% block content %}
+<div class="grid-sidebar-form">
+  <!-- Direct Past Service Entry -->
+  <section class="card section-card">
+    <div class="card-header">
+      <h2>Log Past Service</h2>
+    </div>
+
+    {% if vehicles %}
+    <form method="POST" action="{{ url_for('history.add_history_record') }}" class="validated-form">
+      <div class="form-group">
+        <label for="hist_vehicle_id">Vehicle *</label>
+        <select id="hist_vehicle_id" name="vehicle_id" required>
+          <option value="">Choose a vehicle</option>
+          {% for v in vehicles %}
+            <option value="{{ v.id }}">{{ v.vehicle_name }} ({{ v.registration_number }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="hist_service_type">Service Type *</label>
+        <input type="text" id="hist_service_type" name="service_type" placeholder="e.g. Periodic 20,000 km Service" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="hist_service_date">Service Date *</label>
+          <input type="date" id="hist_service_date" name="service_date" value="{{ today }}" required>
+        </div>
+        <div class="form-group">
+          <label for="hist_service_cost">Service Cost (&#8377;) *</label>
+          <input type="number" id="hist_service_cost" name="service_cost" min="0" step="0.01" placeholder="e.g. 3500" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="hist_service_centre">Service Centre *</label>
+        <input type="text" id="hist_service_centre" name="service_centre" placeholder="e.g. Authorized Service Station" required>
+      </div>
+
+      <div class="form-group">
+        <label for="hist_notes">Notes</label>
+        <textarea id="hist_notes" name="notes" rows="2" placeholder="Parts changed, invoice reference..."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">+ Save to History</button>
+    </form>
+    {% else %}
+      <p class="empty-state">
+        Please <a href="{{ url_for('vehicles.list_vehicles') }}">add a vehicle first</a> to record history.
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- History Table + Filter + Cost Total -->
+  <section class="card section-card">
+    <div class="card-header history-header">
+      <div>
+        <h2>Maintenance Records ({{ records|length }})</h2>
+        <p class="muted">Total Service Cost: <strong class="cost-highlight">&#8377;{{ "%.2f"|format(total_cost) }}</strong></p>
+      </div>
+
+      <form method="GET" action="{{ url_for('history.service_history') }}" class="filter-form">
+        <select name="vehicle_id" class="filter-select" onchange="this.form.submit()" aria-label="Filter by vehicle">
+          <option value="">All Vehicles</option>
+          {% for v in vehicles %}
+            <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>
+              {{ v.vehicle_name }} ({{ v.registration_number }})
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+
+    {% if records %}
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Service Date</th>
+              <th>Vehicle</th>
+              <th>Service Type</th>
+              <th>Service Centre</th>
+              <th>Cost</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in records %}
+            <tr>
+              <td>{{ r.service_date }}</td>
+              <td>
+                <strong>{{ r.vehicle_name }}</strong><br>
+                <small class="muted">{{ r.brand }} {{ r.model }} ({{ r.registration_number }})</small>
+              </td>
+              <td>
+                <strong>{{ r.service_type }}</strong>
+                {% if r.notes %}<br><small class="muted">{{ r.notes }}</small>{% endif %}
+              </td>
+              <td>{{ r.service_centre or '—' }}</td>
+              <td><strong>&#8377;{{ "%.2f"|format(r.service_cost) }}</strong></td>
+              <td>
+                <form method="POST" action="{{ url_for('history.delete_history_record', service_id=r.id) }}"
+                      class="inline-form confirm-delete" data-confirm="Delete this service history record?">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No service history found for the selected filter.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

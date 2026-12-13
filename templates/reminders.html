@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Service Reminders | AutoCarePro{% endblock %}
+{% block page_heading %}Vehicle Service Reminders{% endblock %}
+
+{% block content %}
+<div class="grid-sidebar-form">
+  <!-- Add Service Reminder Form -->
+  <section class="card section-card">
+    <div class="card-header">
+      <h2>Schedule Service Reminder</h2>
+    </div>
+
+    {% if vehicles %}
+    <form method="POST" action="{{ url_for('reminders.add_reminder') }}" class="validated-form">
+      <div class="form-group">
+        <label for="vehicle_id">Select Vehicle *</label>
+        <select id="vehicle_id" name="vehicle_id" required>
+          <option value="">Choose a vehicle</option>
+          {% for v in vehicles %}
+            <option value="{{ v.id }}">{{ v.vehicle_name }} ({{ v.registration_number }} - {{ "{:,}".format(v.current_km) }} km)</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="service_type">Service Type *</label>
+        <input type="text" id="service_type" name="service_type" list="serviceSuggestions" placeholder="e.g. Engine Oil Change" required>
+        <datalist id="serviceSuggestions">
+          <option value="Engine Oil &amp; Filter Change">
+          <option value="Periodic General Service">
+          <option value="Brake Pad Inspection">
+          <option value="Wheel Alignment &amp; Balancing">
+          <option value="Battery &amp; Coolant Check">
+          <option value="PUC / Emission Test">
+        </datalist>
+      </div>
+
+      <div class="form-group">
+        <label for="reminder_mode">Reminder Based On *</label>
+        <select id="reminder_mode" name="reminder_mode" required>
+          <option value="date">Service Date</option>
+          <option value="km">Vehicle Kilometres</option>
+          <option value="both">Both (Date &amp; Kilometres)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="dateFieldGroup">
+        <label for="next_service_date">Next Service Date</label>
+        <input type="date" id="next_service_date" name="next_service_date">
+      </div>
+
+      <div class="form-group hidden" id="kmFieldGroup">
+        <label for="due_km">Target Odometer (km)</label>
+        <input type="number" id="due_km" name="due_km" min="0" placeholder="e.g. 25000">
+      </div>
+
+      <div class="form-group">
+        <label for="service_centre">Preferred Service Centre</label>
+        <input type="text" id="service_centre" name="service_centre" placeholder="e.g. Authorized Service Center">
+      </div>
+
+      <div class="form-group">
+        <label for="notes">Notes</label>
+        <textarea id="notes" name="notes" rows="2" placeholder="Optional details..."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">+ Add Reminder</button>
+    </form>
+    {% else %}
+      <p class="empty-state">
+        Please <a href="{{ url_for('vehicles.list_vehicles') }}">add a vehicle first</a> before scheduling reminders.
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- Active Reminders Table -->
+  <section class="card section-card">
+    <div class="card-header">
+      <h2>Upcoming &amp; Overdue Services ({{ reminders|length }})</h2>
+      <select id="urgencyFilter" class="filter-select" aria-label="Filter reminders">
+        <option value="all">All Reminders</option>
+        <option value="overdue">Overdue Only</option>
+        <option value="due_soon">Due Soon Only</option>
+        <option value="scheduled">Upcoming</option>
+      </select>
+    </div>
+
+    {% if reminders %}
+      <div class="table-responsive">
+        <table class="data-table" id="remindersTable">
+          <thead>
+            <tr>
+              <th>Vehicle</th>
+              <th>Service Details</th>
+              <th>Due Target</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reminders %}
+            <tr class="reminder-row row-{{ r.urgency }}" data-urgency="{{ r.urgency }}">
+              <td>
+                <strong>{{ r.vehicle_name }}</strong><br>
+                <small class="muted">{{ r.registration_number }} &bull; {{ "{:,}".format(r.current_km) }} km</small>
+              </td>
+              <td>
+                <strong>{{ r.service_type }}</strong>
+                {% if r.service_centre %}<br><small class="muted">{{ r.service_centre }}</small>{% endif %}
+                {% if r.notes %}<br><small class="muted">{{ r.notes }}</small>{% endif %}
+              </td>
+              <td>
+                {% if r.next_service_date %}<div>Date: {{ r.next_service_date }}</div>{% endif %}
+                {% if r.due_km is not none %}<div>Odometer: {{ "{:,}".format(r.due_km) }} km</div>{% endif %}
+                <small class="muted">{{ r.reason }}</small>
+              </td>
+              <td>
+                <span class="status-badge status-{{ r.urgency }}">{{ r.label }}</span>
+              </td>
+              <td class="action-cell">
+                <button type="button"
+                        class="btn btn-success btn-sm btn-complete-service"
+                        data-id="{{ r.id }}"
+                        data-vehicle="{{ r.vehicle_name }}"
+                        data-service="{{ r.service_type }}"
+                        data-centre="{{ r.service_centre }}"
+                        data-km="{{ r.current_km }}">
+                  Mark Completed
+                </button>
+                <form method="POST" action="{{ url_for('reminders.delete_reminder', service_id=r.id) }}"
+                      class="inline-form confirm-delete" data-confirm="Delete this reminder?">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No pending reminders! All scheduled services are completed.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Mark Completed Modal -->
+<div class="modal" id="completeServiceModal" aria-hidden="true">
+  <div class="modal-backdrop" onclick="closeCompleteModal()"></div>
+  <div class="modal-dialog card">
+    <div class="card-header">
+      <h2>Complete Service &amp; Record Cost</h2>
+      <button type="button" class="alert-close" onclick="closeCompleteModal()">&times;</button>
+    </div>
+    <p id="completeModalSubtitle" class="muted" style="margin-bottom: 1rem;"></p>
+
+    <form method="POST" id="completeServiceForm" action="">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="comp_service_date">Service Date *</label>
+          <input type="date" id="comp_service_date" name="service_date" value="{{ today }}" required>
+        </div>
+        <div class="form-group">
+          <label for="comp_service_cost">Service Cost (&#8377;) *</label>
+          <input type="number" id="comp_service_cost" name="service_cost" min="0" step="0.01" value="0" required>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="comp_service_centre">Service Centre *</label>
+          <input type="text" id="comp_service_centre" name="service_centre" placeholder="e.g. Honda Authorized Service" required>
+        </div>
+        <div class="form-group">
+          <label for="comp_completed_km">Odometer at Service (km)</label>
+          <input type="number" id="comp_completed_km" name="completed_km" min="0">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="comp_notes">Completion Notes</label>
+        <textarea id="comp_notes" name="notes" rows="2" placeholder="Parts replaced, remarks..."></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeCompleteModal()">Cancel</button>
+        <button type="submit" class="btn btn-success">Save &amp; Move to History</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/reminders.js') }}"></script>
+{% endblock %}

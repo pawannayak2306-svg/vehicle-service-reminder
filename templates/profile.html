@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Profile | AutoCarePro{% endblock %}
+{% block page_heading %}User Profile{% endblock %}
+
+{% block content %}
+<div class="grid-two">
+  <div class="card">
+    <div class="card-header">
+      <h2>Account Information</h2>
+    </div>
+    <form method="POST" action="{{ url_for('auth.profile') }}" class="validated-form">
+      <div class="form-group">
+        <label for="full_name">Full Name *</label>
+        <input type="text" id="full_name" name="full_name" value="{{ user.full_name }}" required>
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" value="{{ user.email }}" disabled>
+        <small class="help-text">Email cannot be changed.</small>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Phone Number</label>
+        <input type="tel" id="phone" name="phone" value="{{ user.phone }}">
+      </div>
+
+      <hr class="divider">
+      <h3>Change Password (Optional)</h3>
+
+      <div class="form-group">
+        <label for="new_password">New Password</label>
+        <input type="password" id="new_password" name="new_password" minlength="6" placeholder="Leave blank to keep current password">
+      </div>
+
+      <div class="form-group">
+        <label for="confirm_password">Confirm New Password</label>
+        <input type="password" id="confirm_password" name="confirm_password" minlength="6" placeholder="Re-enter new password">
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+    </form>
+  </div>
+
+  <div class="card profile-summary">
+    <div class="profile-avatar-lg">{{ user.full_name[0]|upper }}</div>
+    <h3>{{ user.full_name }}</h3>
+    <p class="muted">{{ user.email }}</p>
+    <p class="muted">Member since: {{ user.created_at[:10] }}</p>
+  </div>
+</div>
+{% endblock %}
